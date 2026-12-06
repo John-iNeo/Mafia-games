@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import Logo from '../components/Logo.jsx'
+import { doAction, useGame } from '../game/store.js'
+import { sound } from '../game/sound.js'
+
+export default function Lobby() {
+  const { state } = useGame()
+  const [copied, setCopied] = useState(false)
+  const players = state.players || []
+  const canStart = players.length >= 10 && state.isHost
+  const need = Math.max(0, 10 - players.length)
+
+  const copyCode = () => {
+    sound.click()
+    navigator.clipboard?.writeText(state.code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <div className="min-h-full bg-vignette flex flex-col items-center px-5 py-6">
+      <Logo size={64} />
+
+      <div className="w-full max-w-md mt-5 space-y-4">
+        <div className="panel p-5 text-center">
+          <div className="text-[12px] text-mute uppercase tracking-widest">Kod sobe</div>
+          <button onClick={copyCode} className="font-mono text-[44px] font-bold tracking-[0.3em] text-gold mt-1">
+            {state.code}
+          </button>
+          <div className="text-[12px] text-dim mt-1">{copied ? '✓ Kopirano!' : 'Dodirni da kopiraš'}</div>
+        </div>
+
+        <div className="panel p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-semibold text-[15px]">Igrači ({players.length})</h2>
+            <span className={`text-[12px] font-mono ${canStart ? 'text-lime' : 'text-gold'}`}>
+              {canStart ? 'SPREMNO!' : `još ${need} do starta`}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {players.map((p, i) => (
+              <div key={p.id} className="flex items-center gap-2 bg-panel2 rounded-xl px-3 py-2.5">
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${p.id === state.hostId ? 'bg-gold text-black' : 'bg-white/10 text-mute'}`}>
+                  {i + 1}
+                </span>
+                <span className="text-[14px] truncate flex-1">{p.name}</span>
+                {p.id === state.hostId && <span className="text-[10px] text-gold">👑</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {state.isHost && (
+          <button
+            className="btn-lime w-full h-14 text-[17px]"
+            disabled={!canStart}
+            onClick={() => { sound.reveal(); doAction('start') }}
+          >
+            {canStart ? '▶ STARTUJ IGRU' : `Čekamo ${need} igrača…`}
+          </button>
+        )}
+        {!state.isHost && (
+          <div className="text-center text-[13px] text-mute">Čekamo da domaćin startuje igru…</div>
+        )}
+
+        <p className="text-center text-[11px] text-dim leading-relaxed">
+          Domaćin: {players.find((p) => p.id === state.hostId)?.name || '—'}
+          <br />Svi moraju biti na istom Wi-Fi-ju. Otvorite ovaj link na telefonima.
+        </p>
+      </div>
+    </div>
+  )
+}
