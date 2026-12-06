@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from 'react'
+import { doAction, useGame } from '../game/store.js'
+import { sound } from '../game/sound.js'
+
+export default function Night() {
+  const { state } = useGame()
+  const me = state.me
+  const [picked, setPicked] = useState(null)
+  const intervalRef = useRef(null)
+
+  const role = me.role
+  const targets = (state.players || []).filter((p) => p.id !== me.id && p.alive)
+
+  // Mafija ne sme da cilja kolegu
+  const mafiaIds = (state.mafiaTeam || []).map((m) => m.id)
+  const pickable = role === 'mafia' ? targets.filter((t) => !mafiaIds.includes(t.id)) : targets
+
+  const title = role === 'mafia' ? '🔫 Izaberi žrtvu' : role === 'doctor' ? '💉 Koga spasavaš?' : role === 'detective' ? '🕵️ Koga istražuješ?' : '🌙 Noć je pala…'
+
+  useEffect(() => {
+    // Otkucaj srca tokom noći (samo za igrače koji biraju)
+    if (role === 'mafia' || role === 'doctor' || role === 'detective') {
+      sound.heartbeat()
+      intervalRef.current = setInterval(() => sound.heartbeat(), 2400)
+    }
+    return () => clearInterval(intervalRef.current)
+  }, [role])
+
+  const pick = (id) => {
+    if (!pickable.some((p) => p.id === id)) return
+    sound.click()
+    setPicked(id)
+    doAction('pick', id)
+  }
+
+  if (role === 'citizen') {
+    return (
+      <div className="min-h-full bg-vignette flex flex-col items-center justify-center px-6 text-center">
+        <div className="text-[70px] floaty">🌙</div>
+        <h1 className="text-[24px] font-bold mt-4">Noć je pala</h1>
+        <p className="text-mute mt-2 text-[15px]">Grad spava. Mafija, doktor i detektiv rade svoj posao…</p>
+        <p className="text-dim text-[13px] mt-6">Ti nemaš posebnu moć. Sačekaj jutro.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-full bg-vignette flex flex-col px-5 py-6">
+      <div className="text-center mb-4">
+        <div className="text-[11px] uppercase tracking-[0.3em] text-dim">Noć {state.nightNum || 1}</div>
+        <h1 className="text-[22px] font-bold mt-1">{title}</h1>
+        <p className="text-[12px] text-dim mt-1">
+          {picked ? '✓ Izabrao si. Sačekaj ostale.' : 'Dodirni igrača koga želiš.'}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 mt-2">
+        {pickable.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => pick(p.id)}
+            className={`panel p-3.5 text-left transition-all ${picked === p.id ? 'border-acc ring-2 ring-acc/50' : ''}`}
+          >
+            <div className="flex items-center gap-2">
+              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[14px] ${picked === p.id ? 'bg-acc text-white' : 'bg-white/10'}`}>
+                {picked === p.id ? '✓' : '👤'}
+              </span>
+              <span className="font-semibold text-[15px] truncate">{p.name}</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {state.isHost && (
+        <div className="mt-auto pt-4">
+          <button className="btn-acc w-full h-14 text-[16px]" onClick={() => { sound.shot(); doAction('lockNight') }}>
+            🔒 Zaključaj noć
+          </button>
+          <p className="text-center text-[11px] text-dim mt-2">Domaćin: klikni kada su svi izabrali.</p>
+        </div>
+      )}
+    </div>
+  )
+}
