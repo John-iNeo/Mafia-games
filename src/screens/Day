@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react'
+import { doAction, doChat, useGame } from '../game/store.js'
+import { sound } from '../game/sound.js'
+
+export default function Day() {
+  const { state } = useGame()
+  const me = state.me
+  const [vote, setVote] = useState(null)
+  const [text, setText] = useState('')
+  const [showChat, setShowChat] = useState(false)
+  const chatEndRef = useRef(null)
+
+  const alive = (state.players || []).filter((p) => p.alive)
+  const candidates = alive.filter((p) => p.id !== me.id)
+  const log = state.log || []
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [log.length, showChat])
+
+  const castVote = (id) => {
+    sound.vote()
+    setVote(id)
+    doAction('vote', id)
+  }
+
+  const sendChat = () => {
+    const t = text.trim()
+    if (!t) return
+    sound.click()
+    doChat(t)
+    setText('')
+  }
+
+  return (
+    <div className="min-h-full bg-vignette flex flex-col px-5 py-6">
+      <div className="text-center mb-4">
+        <div className="text-[11px] uppercase tracking-[0.3em] text-dim">Dan</div>
+        <h1 className="text-[22px] font-bold mt-1">☀️ Diskusija i glasanje</h1>
+      </div>
+
+      {/* Dnevnik događaja / chat */}
+      <div className="panel p-3.5 mb-4 flex-1 max-h-[200px] overflow-y-auto">
+        {log.length === 0 && <p className="text-dim text-[13px]">Još nema poruka. Raspravite se ko je mafija!</p>}
+        {log.map((l, i) => (
+          <div key={i} className="text-[13px] py-0.5 leading-relaxed">
+            <span className="text-dim">[{new Date(l.at).toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' })}]</span>{' '}
+            <span className="text-ink">{l.msg}</span>
+          </div>
+        ))}
+        <div ref={chatEndRef} />
+      </div>
+
+      {/* Glasovi */}
+      <div className="mb-4">
+        <div className="text-[12px] text-mute mb-2">Koga izbacujete?</div>
+        <div className="grid grid-cols-2 gap-2.5">
+          {candidates.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => castVote(p.id)}
+              className={`panel p-3.5 text-left transition-all ${vote === p.id ? 'border-acc ring-2 ring-acc/50' : ''}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[14px] ${vote === p.id ? 'bg-acc text-white' : 'bg-white/10'}`}>
+                  {vote === p.id ? '✓' : '🗳️'}
+                </span>
+                <span className="font-semibold text-[15px] truncate">{p.name}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Chat unos */}
+      <div className="flex gap-2 mb-3">
+        <input
+          className="inp flex-1"
+          placeholder="Napiši poruku…"
+          value={text}
+          maxLength={200}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && sendChat()}
+        />
+        <button className="btn-acc px-4" onClick={sendChat}>➤</button>
+      </div>
+
+      {state.isHost && (
+        <button className="btn-acc w-full h-14 text-[16px]" onClick={() => { sound.gong(); doAction('lockDay') }}>
+          🔒 Zaključaj glasanje
+        </button>
+      )}
+    </div>
+  )
+}
