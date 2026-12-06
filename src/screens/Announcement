@@ -1,0 +1,55 @@
+import { useEffect, useRef } from 'react'
+import gsap from 'gsap'
+import { sound } from '../game/sound.js'
+
+export default function Announcement({ state }) {
+  const victim = state.lastVictim
+  const killed = state.victimKilled
+  const playedRef = useRef(false)
+
+  useEffect(() => {
+    if (playedRef.current) return
+    playedRef.current = true
+
+    if (victim && killed) {
+      // Pucanj + trešenje ekrana
+      sound.shot()
+      document.body.classList.add('shake')
+      setTimeout(() => document.body.classList.remove('shake'), 600)
+      setTimeout(() => sound.gong(), 900)
+    } else if (victim && !killed) {
+      // Tiho — samo pokušaj
+      sound.heartbeat()
+    }
+  }, [victim, killed])
+
+  return (
+    <div className="min-h-full bg-vignette flex flex-col items-center justify-center px-6 text-center">
+      {victim ? (
+        <>
+          <div className="text-[80px]">{killed ? '🔫' : '💉'}</div>
+          <h1 className={`text-[30px] font-black mt-4 ${killed ? 'text-bad' : 'text-teal'}`}>
+            {killed ? 'PUCANJ!' : 'POKUŠAJ UBISTVA'}
+          </h1>
+          <p className="text-[17px] text-ink mt-2">
+            {killed ? (
+              <><span className="font-bold">{victim.name}</span> je ubijen!</>
+            ) : (
+              <><span className="font-bold">{victim.name}</span> je bio meta, ali je <span className="font-bold text-gold">Doktor</span> stigao na vreme. Niko nije stradao.</>
+            )}
+          </p>
+          <p className="text-[13px] text-dim mt-3">
+            {killed ? 'Mafija je pogodila. Grad je u šoku.' : 'Tišina. Bio je to samo pokušaj ubistva.'}
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="text-[80px]">🌅</div>
+          <h1 className="text-[26px] font-bold mt-4">Noć je prošla mirno</h1>
+          <p className="text-mute mt-2">Mafija nije uspela da izabere metu.</p>
+        </>
+      )}
+      <p className="text-[12px] text-dim mt-8">Nastavak uskoro…</p>
+    </div>
+  )
+}
