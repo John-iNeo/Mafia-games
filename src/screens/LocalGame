@@ -1,0 +1,417 @@
+// Lokalna igra Mafija — samo jedan ekran, bez servera.
+// Iradi se u jednom browser prozoru; igrač uzima ulogu voditelja i odigrava sve ruolo.
+import { useState, useRef, useEffect } from 'react'
+import gsap from 'gsap'
+import { sound } from '../game/sound.js'
+
+const ROLE_META = {
+  mafia: { name: 'Mafija', color: '#e63946', icon: '🔫', desc: 'Noću biraš žrtvu. Ubij sve građane.' },
+  detective: { name: 'Detektiv', color: '#7fd4c1', icon: '🕵️', desc: 'Noću istražuješ da li je neko mafija.' },
+  doctor: { name: 'Doktor', color: '#f2c14e', icon: '💉', desc: 'Noću spasi jednu osobu od ubistva.' },
+  citizen: { name: 'Građanin', color: '#b3a8a4', icon: '👤', desc: 'Nemaš moć. Pomažeš gradu.' },
+}
+
+const DEFAULT_NAMES = ['Pera', 'Mika', 'Laza', 'Jova', 'Steva', 'Zika', 'Mita', 'Tasa', 'Vasa', 'Gaga']
+
+function mafiaCountFor(n) {
+  if (n >= 17) return 4
+  if (n >= 13) return 3
+  return 2
+}
+
+function shuffle(a) {
+  const arr = [...a]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+export default function LocalGame({ onBack }) {
+  // --- Setup: names ---
+  const [names, setNames] = useState(DEFAULT_NAMES.slice(0, 10))
+
+  // --- Game state ---
+  const [players, setPlayers] = useState([])
+  const [phase, setPhase] = useState('setup') // setup | roleReveal | night | announcement | day | gameover
+  const [revealedPlayerIdx, setRevealedPlayerIdx] = useState(0)
+  const [revealed, setRevealed] = useState({}) // idx -> true
+  const [night, setNight] = useState(null) // { mafiaTarget, doctorTarget, detectiveTarget, detectiveInfo }
+  const [day, setDay] = useState(null) // { votes }
+  const [winner, setWinner] = useState(null)
+  const [log, setLog] = useState([])
+  const [nightNum, setNightNum] = useState(0)
+
+  // Reveal card state
+  const cardRef = useRef(null)
+  const [flipped, setFlipped] = useState(false)
+
+  const aliveCount = () => players.filter((p) => p.alive).length
+
+  const addLog = (msg) => {
+    setLog((l) => [...l, { msg, at: Date.now() }])
+  }
+
+  const startGame = () => {
+    const n = names.filter((x) => x.trim()).length
+    if (n < 10) {
+      alert(`Treba barem 10 imena (sada je ${n}).`)
+      return
+    }
+    const unique = names.filter((x) => x.trim())
+    const ps = shuffle(unique).map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name, role: null, alive: true }))
+    const count = mafiaCountFor(ps.length)
+    const roles = shuffle([
+      ...Array(count).fill('mafia'),
+      'detective',
+      'doctor',
+      ...Array(ps.length - count - 2).fill('citizen'),
+    ])
+    ps.forEach((p, i) => { p.role = roles[i] })
+    setPlayers(ps)
+    setPhase('roleReveal')
+    setNightNum(1)
+    setRevealedPlayerIdx(0)
+    setRevealed({})
+    addLog('Uloge su podeljene.')
+  }
+
+  const revealNext = () => {
+    if (revealedPlayerIdx >= players.length) {
+      setPhase('night')
+      setRevealedPlayerIdx(0)
+      return
+    }
+    setFlipped(false)
+    const curId = players[revealedPlayerIdx].id
+    setRevealed({ ...revealed, [curId]: true })
+    sound.reveal()
+    // Flip animation
+    if (cardRef.current) gsap.set(cardRef.current, { rotateY: 0 })
+  }
+
+  const pickNight = (targetId, action) => {
+    setNight((n) => ({ ...n, [action]: targetId }))
+    sound.click()
+  }
+
+  const lockNight = () => {
+    const ma = night
+    const target = ma.mafiaTarget
+    const saved = target && ma.doctorTarget === target
+    let victimDead = false
+    if (target) {
+      const victim = players.find((p) => p.id === target)
+      if (!saved) {
+        victim.alive = false
+        victimDead = true
+        addLog(`🔫 Pucanj! ${victim.name} je ubijen.`)
+      } else {
+        addLog(`💉 Doktor je spasio ${victim.name}. Bio je to pokušaj ubistva.`)
+      }
+    } else {
+      addLog('Mafija nije izabrala metu. Mirna noć.')
+    }
+    setPlayers([...players])
+    setPhase('announcement')
+    setNight((n) => ({ ...n, target, saved, victimDead }))
+    sound.shot()
+    setTimeout(() => sound.gong(), 900)
+    sound.heartbeat()
+  }
+
+  const nextAfterAnnouncement = () => {
+    if (checkWinner()) return
+    setPhase('day')
+    setDay({ votes: {} })
+    addLog('🌅 Dan. Glasanje koga izbaciti.')
+  }
+
+  const castVote = (targetId, voterId) => {
+    setDay((d) => ({ ...d, votes: { ...d.votes, [voterId]: targetId } }))
+    sound.vote()
+  }
+
+  const lockDay = () => {
+    const counts = {}
+    for (const id of Object.values(day.votes)) counts[id] = (counts[id] || 0) + 1
+    let target = null, best = 0, tie = false
+    for (const [id, c] of Object.entries(counts)) {
+      if (c > best) { best = c; target = id; tie = false }
+      else if (c === best) tie = true
+    }
+    if (!tie && target) {
+      const v = players.find((p) => p.id === target)
+      v.alive = false
+      addLog(`🗳️ ${v.name} je izbačen iz igre.`)
+    } else {
+      addLog('🗳️ Glasovi izjednačeni. Niko nije izbačen.')
+    }
+    setPlayers([...players])
+    setPhase('announcement')
+    setNight((n) => ({ ...n, target, victimDead: !tie && !!target }))
+    setTimeout(() => sound.gong(), 600)
+  }
+
+  const checkWinner = () => {
+    const mafia = players.filter((p) => p.alive && p.role === 'mafia').length
+    const other = players.filter((p) => p.alive && p.role !== 'mafia').length
+    if (mafia === 0) {
+      setWinner({ team: 'citizen', text: 'Građani su pobedili! Sva mafija je razotkrivena.' })
+      setPhase('gameover')
+      sound.fanfare()
+      return true
+    }
+    if (mafia >= other) {
+      setWinner({ team: 'mafia', text: 'Mafija je pobedila! Preuzeli su vlast.' })
+      setPhase('gameover')
+      sound.fanfare()
+      return true
+    }
+    return false
+  }
+
+  const alivePlayers = players.filter((p) => p.alive)
+  const me = players[revealedPlayerIdx]
+
+  // --- Setup view ---
+  if (phase === 'setup') {
+    return (
+      <div className="min-h-full bg-vignette flex flex-col items-center px-6 py-10 text-center">
+        <h1 className="text-[32px] font-black mb-6">Lokalna igra</h1>
+        <p className="text-mute mb-6 max-w-sm">Unesi imena igraca (10+). Kada budeš voditelj igre, podeli uloge i odigraj sve poteze na jednom ekranu.</p>
+
+        <div className="panel p-4 w-full max-w-md mb-6 space-y-3">
+          {names.map((name, i) => (
+            <input
+              key={i}
+              className="inp mb-1"
+              placeholder={`Igrac ${i + 1}`}
+              value={names[i]}
+              onChange={(e) => {
+                const n = [...names]; n[i] = e.target.value; setNames(n)
+              }}
+            />
+          ))}
+          <div className="flex gap-2">
+            <button className="btn w-full" onClick={() => {
+              const filled = []
+              for (let i = 0; i < 10; i++) filled.push(DEFAULT_NAMES[i % DEFAULT_NAMES.length] + (i >= DEFAULT_NAMES.length ? ` ${i - DEFAULT_NAMES.length + 1}` : ''))
+              setNames(filled)
+            }}>Popuni test imena</button>
+            <button className="btn-acc w-full" onClick={startGame}>Startuj lokalnu igru</button>
+          </div>
+        </div>
+
+        <button className="btn text-[13px]" onClick={onBack}>← Nazad</button>
+      </div>
+    )
+  }
+
+  // --- Role reveal view ---
+  if (phase === 'roleReveal') {
+    if (!me) {
+      setPhase('night')
+      setRevealedPlayerIdx(0)
+      return null
+    }
+    const m = ROLE_META[me.role]
+
+    return (
+      <div className="min-h-full bg-vignette flex flex-col items-center px-6 py-6 text-center">
+        <div className="text-[12px] uppercase tracking-[0.3em] text-dim mb-2">Karta {revealedPlayerIdx + 1} od {players.length}</div>
+        <h2 className="text-[24px] font-bold mb-2">{me.name}</h2>
+
+        <div
+          ref={cardRef}
+          onClick={revealNext}
+          className="relative w-[220px] h-[300px] cursor-pointer mb-6"
+          style={{ transformStyle: 'preserve-3d' }}
+        >
+          <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-[#2a1518] to-[#15100f] border-2 border-acc/60 flex flex-col items-center justify-center gap-4 shadow-2xl"
+            style={{ backfaceVisibility: 'hidden' }}>
+            <div className="text-[50px]">🎭</div>
+            <div className="text-[12px] tracking-[0.4em] text-acc font-semibold">MOMČADIJA</div>
+          </div>
+          <div className="absolute inset-0 rounded-3xl border-2 flex flex-col items-center justify-center gap-3 p-6 text-center shadow-2xl"
+            style={{ backfaceVisibility: 'hidden', borderColor: m.color, background: 'linear-gradient(160deg, #1e1716, #12100e)' }}>
+            <div className="text-[44px]">{m.icon}</div>
+            <div className="text-[22px] font-black" style={{ color: m.color }}>{m.name}</div>
+            <div className="text-[12px] text-mute leading-relaxed">{m.desc}</div>
+          </div>
+        </div>
+
+        <p className="text-mute text-[13px]">{revealedPlayerIdx + 1} / {players.length} — klikni da otkriješ</p>
+        <button className="btn text-[13px] mt-4" onClick={() => { setPhase('setup') }}>← Nazad</button>
+      </div>
+    )
+  }
+
+  // --- Night view ---
+  if (phase === 'night') {
+    setNight((n) => n || { mafiaTarget: null, doctorTarget: null, detectiveTarget: null })
+
+    const title = () => {
+      if (me.role === 'mafia') return '🔫 Mafija — izaberi žrtvu'
+      if (me.role === 'doctor') return '💉 Doktor — koga spasavash?'
+      if (me.role === 'detective') return '🕵️ Detektiv — koga istražujesh?'
+      return '🌙 Noć je pada — nemaš moć'
+    }
+
+    const pickable = players.filter((p) => p.alive && p.id !== me.id)
+    const mafiaIds = new Set(players.filter((p) => p.role === 'mafia').map((p) => p.id))
+    const canPick = me.role === 'mafia'
+      ? pickable.filter((p) => !mafiaIds.has(p.id))
+      : pickable
+
+    const isPicked = (id) => {
+      if (me.role === 'mafia') return night?.mafiaTarget === id
+      if (me.role === 'doctor') return night?.doctorTarget === id
+      if (me.role === 'detective') return night?.detectiveTarget === id
+      return false
+    }
+
+    // Heartbeat loop for roles with power
+    useEffect(() => {
+      if (me.role !== 'citizen') {
+        sound.heartbeat()
+        const id = setInterval(() => sound.heartbeat(), 2200)
+        return () => clearInterval(id)
+      }
+    }, [me.role])
+
+    return (
+      <div className="min-h-full bg-vignette flex flex-col px-5 py-6 text-center">
+        <h2 className="text-[20px] font-bold mb-2">{me.name}</h2>
+        <h3 className="text-[14px] text-mute mb-6">{title()}</h3>
+
+        {me.role === 'citizen' ? (
+          <div className="panel p-6">
+            <p className="text-mute">Ti nemaš moć. Sačekaj da Mafija, Doktor i Detektiv israde svoje akcije.</p>
+            <button className="btn-acc mt-4 w-full" onClick={lockNight}>✓ Gotovo (idi dalje)</button>
+          </div>
+        ) : (
+          <div className="flex flex-col flex-1">
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              {canPick.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => pickNight(p.id, me.role)}
+                  className={`panel p-3 text-left transition-all ${isPicked(p.id) ? 'border-acc ring-2 ring-acc/50' : ''}`}
+                >
+                  <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[14px] ${isPicked(p.id) ? 'bg-acc text-white' : 'bg-white/10'}`}>
+                    {isPicked(p.id) ? '✓' : '👤'}
+                  </span>
+                  <span className="font-semibold text-[15px] truncate">{p.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-auto pt-4">
+              {night && night[me.role] ? (
+                <>
+                  <p className="text-gold text-[13px]">✓ Izabrano</p>
+                  <button className="btn-acc w-full h-14 text-[16px]" onClick={lockNight}>
+                    🔒 Zaključaj noć
+                  </button>
+                </>
+              ) : (
+                <button className="btn text-[13px] w-full h-12" disabled>Najpre izaberi</button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // --- Announcement view ---
+  if (phase === 'announcement') {
+    const { target, saved, victimDead } = night || {}
+    const victim = target ? players.find((p) => p.id === target) : null
+
+    useEffect(() => {
+      if (victim && victimDead) {
+        sound.shot()
+        setTimeout(() => sound.gong(), 900)
+      }
+    }, [victim, victimDead])
+
+    return (
+      <div className="min-h-full bg-vignette flex flex-col items-center px-6 py-6 text-center">
+        <div className="text-[70px]">{victimDead ? '🔫' : victim ? '💉' : '🌅'}</div>
+        <h2 className={`text-[26px] font-black mt-3 ${victimDead ? 'text-bad' : victim ? 'text-teal' : 'text-mute'}`}>
+          {victimDead ? 'PUCANJ!' : victim ? 'POKUŠAJ UBISTVA' : 'Mirna noć'}
+        </h2>
+        <p className="text-mute mt-2 max-w-sm">
+          {victimDead ? (
+            `${victim.name} je ubijen.`
+          ) : victim ? (
+            `${victim.name} je bio meta, ali Doktor je stigao. Nikom se ništa nije desilo.`
+          ) : (
+            'Noć je prošla bez događaja.'
+          )}
+        </p>
+        <button className="btn-acc mt-6 w-full h-12" onClick={nextAfterAnnouncement}>
+          {checkWinner() ? 'Kraj igre' : 'Nastavi na dan'}
+        </button>
+      </div>
+    )
+  }
+
+  // --- Day view ---
+  if (phase === 'day') {
+    const votedForMe = (id) => day?.votes && day.votes[id] !== undefined
+
+    return (
+      <div className="min-h-full bg-vignette flex flex-col px-5 py-6 text-center">
+        <h2 className="text-[20px] font-bold mb-2">☀️ Dan — glasanje</h2>
+        <p className="text-mute mb-4">Ko treba da se izbaci?</p>
+
+        <div className="grid grid-cols-2 gap-2 mb-6">
+          {alivePlayers.filter((p) => p.id !== me.id).map((p) => (
+            <button
+              key={p.id}
+              onClick={() => castVote(p.id, me.id)}
+              className={`panel p-3 text-left transition-all ${day?.votes[me.id] === p.id ? 'border-acc ring-2 ring-acc/50' : ''}`}
+            >
+                <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[14px] ${day?.votes[me.id] === p.id ? 'bg-acc text-white' : 'bg-white/10'}`}>
+                  {day?.votes[me.id] === p.id ? '✓' : '🗳️'}
+                </span>
+                <span className="font-semibold text-[15px] truncate">{p.name}</span>
+              </button>
+          ))}
+        </div>
+        <p className="text-[12px] text-mute mb-2">{day?.votes[me.id] ? '✓ Glasovao' : 'Nisi još glasovao'}</p>
+        <button className="btn-acc mb-4 w-full h-12" disabled={!day?.votes[me.id]} onClick={lockDay}>
+          🔒 Zaključaj glasanje
+        </button>
+        <button className="btn text-[12px]" onClick={() => setPhase('setup')}>← Pocetni ekran</button>
+      </div>
+    )
+  }
+
+  // --- Game over ---
+  if (phase === 'gameover') {
+    const aliveNames = players.filter((p) => p.alive).map((p) => p.name)
+    return (
+      <div className="min-h-full bg-vignette flex flex-col items-center px-6 py-6 text-center">
+        <div className="text-[70px]">{winner.team === 'mafia' ? '🔫' : '🎉'}</div>
+        <h2 className={`text-[26px] font-black mt-3 ${winner.team === 'mafia' ? 'text-bad' : 'text-lime'}`}>
+          {winner.text}
+        </h2>
+        <div className="panel p-4 mt-4 w-full max-w-md">
+          <p className="text-[12px] text-mute mb-2">Preziveli:</p>
+          <div className="flex flex-wrap gap-2 justify-center">
+            {aliveNames.map((n) => (
+              <span key={n} className="chip bg-white/10 rounded-full px-3 py-1 text-[13px]">{n}</span>
+            ))}
+          </div>
+        </div>
+        <button className="btn-acc mt-6 w-full h-12" onClick={() => { setPhase('setup'); setWinner(null); setLog([]) }}>Nova lokalna igra</button>
+      </div>
+    )
+  }
+
+  return null
+}
