@@ -1,0 +1,28 @@
+// Momčadija logo — stilizovan grb sa "M" i maskom
+const Logo = ({ size = 84, animated = false }) => (
+  <div className={`flex flex-col items-center gap-2 ${animated ? 'floaty' : ''}`}>
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-label="Momčadija logo">
+      {/* Grb / štit */}
+      <path d="M50 6 L88 20 V52 C88 74 70 90 50 96 C30 90 12 74 12 52 V20 Z"
+        fill="#15100f" stroke="#e63946" strokeWidth="3.5" />
+      <path d="M50 12 L82 24 V51 C82 70 67 84 50 90 C33 84 18 70 18 51 V24 Z"
+        fill="#1e1716" stroke="rgba(242,193,78,0.5)" strokeWidth="1.5" />
+      {/* M slovo */}
+      <path d="M28 68 V36 L50 58 L72 36 V68"
+        fill="none" stroke="#f6f1ef" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Zvezda */}
+      <path d="M50 22 L52.6 27.4 L58.5 28.2 L54.3 32.3 L55.4 38.2 L50 35.4 L44.6 38.2 L45.7 32.3 L41.5 28.2 L47.4 27.4 Z"
+        fill="#f2c14e" />
+      {/* Kruna */}
+      <path d="M38 14 L50 8 L62 14" fill="none" stroke="#a8d94a" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+    <div className="text-center">
+      <div className="font-black tracking-[0.28em] text-[20px] leading-none">
+        <span className="text-ink">MOM</span><span className="text-acc">ČADIJA</span>
+      </div>
+      <div className="text-[11px] tracking-[0.4em] text-gold mt-1 font-semibold">MAFIJA</div>
+    </div>
+  </div>
+)
+
+export default Logo
