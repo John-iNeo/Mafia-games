@@ -1,0 +1,84 @@
+====================================================
+   MAFIJA - MOMCADIJA EDITION  |  UPUTSTVO ZA IGRANJE
+====================================================
+
+Potrebno: Node.js (https://nodejs.org) instaliran na racunaru.
+Prvi put, u folderu projekta, pokreni:  npm install
+
+----------------------------------------------------
+   FRONTEND  i  BACKEND  pokrecu se ODVOJENO
+   (dva odvojena terminala / komandna prozora)
+----------------------------------------------------
+
+TERMINAL 1  ->  BACKEND (server)
+----------------------------------
+   cd C:\Users\Korisnik\Downloads\io-teren\mafija-momcadija
+   npm run server
+
+   Ovo pokrece WebSocket server na portu 8787.
+   U konzoli ce pisati:
+      Mafija - Momcadija server radi na http://0.0.0.0:8787
+
+   OVAJ TERMINAL MORA OSTATI OTVOREN dok igrate!
+
+
+TERMINAL 2  ->  FRONTEND (React aplikacija)
+----------------------------------
+   cd C:\Users\Korisnik\Downloads\io-teren\mafija-momcadija
+   npm run dev
+
+   Ovo pokrece Vite dev server (hot-reload) na portu 5173.
+   U konzoli ce pisati:  Local: http://localhost:5173
+
+
+----------------------------------------------------
+   KAKO UCI U IGRU
+----------------------------------------------------
+
+DOMACIN (na racunaru):
+   - Otvori browser i ukucaj:  http://localhost:5173
+   - Klikni "Napravi sobu" -> dobices 4-cifreni kod
+
+OSTALI IGRACI (na telefonima):
+   - Svi moraju biti na ISTOJ Wi-Fi mrezi kao domacin
+   - Na telefonu otvori browser i ukucaj:
+        http://192.168.0.28:5173
+   - Unesu ime + kod sobe -> cekaju u lobiju
+
+NAPOMENA: Telefoni pristupaju na PORT 5173 (Vite),
+          NE na 8787. Server (8787) radi u pozadini i
+          Vite automatski prosledjuje WebSocket na njega.
+
+
+----------------------------------------------------
+   TOK IGRE
+----------------------------------------------------
+   1. Kada ima 10+ igraca, domacin klikne "STARTUJ IGRU"
+   2. Svako dodirne karticu da otkrije svoju tajnu ulogu
+      (Mafija, Detektiv, Doktor ili Gradjanin)
+   3. NOC: Mafija bira zrtvu, Doktor spasava, Detektiv istrazuje
+   4. REZOLUCIJA:
+        - Ako Doktor NE spasi -> "PUCANJ! X je ubijen"
+        - Ako Doktor spasi -> "pokusaj ubistva", niko ne strada
+   5. DAN: pricajte u chatu i glasajte koga izbaciti
+   6. Pobeda: Mafija kad preuzme vlast, Grad kad otkrije sve mafijase
+
+
+----------------------------------------------------
+   ZA ZAUSTAVLJANJE
+----------------------------------------------------
+   - U oba terminala pritisni Ctrl+C
+
+
+----------------------------------------------------
+   VAZNO / RESAVANJE PROBLEMA
+----------------------------------------------------
+   - Telefoni moraju biti na istoj Wi-Fi mrezi kao racunar
+   - Ako telefon ne vidi sajt, proveri IP: ukucaj "ipconfig"
+     u komandni prompt i nadji IPv4 adresu (npr. 192.168.0.28),
+     pa je zameni u adresi http://<IP>:5173
+   - Windows vatrozid moze blokirati pristup - dozvoli
+     Node.js kroz vatrozid ako ne radi
+   - Ako vidis "Greska u vezi" na ekranu, backend nije
+     pokrenut -> proveri da li TERMINAL 1 radi
+====================================================
