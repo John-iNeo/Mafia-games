@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { sound } from '../game/sound.js'
+
+export default function RoleReveal({ me }) {
+  const [flipped, setFlipped] = useState(false)
+  const cardRef = useRef(null)
+  const frontRef = useRef(null)
+  const backRef = useRef(null)
+
+  useEffect(() => {
+    gsap.set(backRef.current, { rotateY: 180 })
+    gsap.set(cardRef.current, { transformPerspective: 1200 })
+  }, [])
+
+  const flip = () => {
+    if (flipped) return
+    sound.reveal()
+    setFlipped(true)
+    gsap.to(cardRef.current, { rotateY: 180, duration: 0.7, ease: 'power2.inOut' })
+  }
+
+  const meta = me.roleMeta
+  return (
+    <div className="min-h-full bg-vignette flex flex-col items-center justify-center px-6">
+      <div className="text-center mb-6">
+        <div className="text-[12px] uppercase tracking-[0.3em] text-dim">Tvoja tajna uloga</div>
+        <div className="text-[24px] font-bold mt-1">{me.name}</div>
+      </div>
+
+      <div
+        ref={cardRef}
+        onClick={flip}
+        className="relative w-[260px] h-[380px] cursor-pointer select-none"
+        style={{ transformStyle: 'preserve-3d' }}
+      >
+        {/* Prednja strana — nazad karte */}
+        <div
+          ref={frontRef}
+          className="absolute inset-0 rounded-3xl bg-gradient-to-br from-[#2a1518] to-[#15100f] border-2 border-acc/60 flex flex-col items-center justify-center gap-4 shadow-2xl"
+          style={{ backfaceVisibility: 'hidden' }}
+        >
+          <div className="text-[60px] opacity-80">🎭</div>
+          <div className="text-[13px] tracking-[0.4em] text-acc font-semibold">MOMČADIJA</div>
+          <div className="text-[11px] text-dim">Dodirni da otkriješ ulogu</div>
+          <div className="absolute top-4 left-4 text-[18px] opacity-60">◆</div>
+          <div className="absolute top-4 right-4 text-[18px] opacity-60">◆</div>
+          <div className="absolute bottom-4 left-4 text-[18px] opacity-60">◆</div>
+          <div className="absolute bottom-4 right-4 text-[18px] opacity-60">◆</div>
+        </div>
+
+        {/* Zadnja strana — uloga */}
+        <div
+          ref={backRef}
+          className="absolute inset-0 rounded-3xl border-2 flex flex-col items-center justify-center gap-3 p-6 text-center shadow-2xl"
+          style={{ backfaceVisibility: 'hidden', borderColor: meta.color, background: 'linear-gradient(160deg, #1e1716, #12100e)' }}
+        >
+          <div className="text-[64px]">{meta.icon}</div>
+          <div className="text-[28px] font-black" style={{ color: meta.color }}>{meta.name}</div>
+          <div className="text-[13px] text-mute leading-relaxed">{meta.desc}</div>
+          <div className="mt-2 text-[11px] text-dim">Sakrij ovo — ne pokazuj nikome!</div>
+        </div>
+      </div>
+
+      <div className="text-[12px] text-dim mt-6">Ostali još otkrivaju svoje uloge…</div>
+    </div>
+  )
+}
