@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+* { scrollbar-width: thin; scrollbar-color: #3a2b28 transparent; }
+:focus-visible { outline: 2px solid #e63946; outline-offset: 2px; border-radius: 8px; }
+
+@layer components {
+  .panel { @apply bg-panel/95 rounded-3xl border border-line backdrop-blur-md; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 h-12 text-[15px] bg-panel2 border border-line text-ink hover:bg-white/10 transition-colors disabled:opacity-40 disabled:pointer-events-none select-none; }
+  .btn-acc { @apply btn bg-acc text-white border-transparent font-semibold hover:bg-acc/90; }
+  .btn-lime { @apply btn bg-lime text-black border-transparent font-bold hover:bg-lime/90; }
+  .inp { @apply w-full h-12 rounded-2xl bg-panel2 border border-line px-4 text-[15px] text-ink placeholder:text-dim outline-none focus:border-acc/60; }
+  .lbl { @apply block text-[12px] text-mute mb-1.5 font-medium tracking-wide; }
+}
+
+/* Šarene pozadine */
+.bg-vignette {
+  background:
+    radial-gradient(ellipse at 20% -10%, rgba(230,57,70,0.18), transparent 55%),
+    radial-gradient(ellipse at 90% 110%, rgba(168,217,74,0.12), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, rgba(242,193,78,0.05), transparent 70%),
+    #0a0507;
+}
+
+@keyframes floaty { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.floaty { animation: floaty 3s ease-in-out infinite; }
+
+@keyframes pulse-glow {
+  0%,100% { box-shadow: 0 0 0 0 rgba(230,57,70,0.5); }
+  50% { box-shadow: 0 0 0 12px rgba(230,57,70,0); }
+}
+.pulse-glow { animation: pulse-glow 1.8s ease-in-out infinite; }
+
+@keyframes shake {
+  0%,100% { transform: translate(0,0); }
+  20% { transform: translate(-10px,2px); }
+  40% { transform: translate(9px,-2px); }
+  60% { transform: translate(-7px,1px); }
+  80% { transform: translate(5px,-1px); }
+}
+.shake { animation: shake 0.5s ease-in-out; }
+
+@keyframes heartflash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+.heartflash { animation: heartflash 0.9s ease-out forwards; }
+
+@keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+.marquee { animation: marquee 14s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .floaty, .pulse-glow, .shake, .heartflash, .marquee { animation: none; }
+}
