@@ -1,0 +1,43 @@
+import { useEffect, useRef } from 'react'
+import { doAction, useGame } from '../game/store.js'
+import { sound } from '../game/sound.js'
+
+export default function GameOver() {
+  const { state } = useGame()
+  const winner = state.winner
+  const playedRef = useRef(false)
+
+  useEffect(() => {
+    if (playedRef.current) return
+    playedRef.current = true
+    sound.fanfare()
+  }, [])
+
+  const mafiaWin = winner?.team === 'mafia'
+
+  return (
+    <div className="min-h-full bg-vignette flex flex-col items-center justify-center px-6 text-center">
+      <div className="text-[90px]">{mafiaWin ? '🔫' : '🎉'}</div>
+      <h1 className={`text-[32px] font-black mt-3 ${mafiaWin ? 'text-bad' : 'text-lime'}`}>
+        {mafiaWin ? 'MAFIJA POBEĐUJE' : 'GRAĐANI POBEĐUJU'}
+      </h1>
+      <p className="text-mute mt-3 text-[16px] max-w-xs">{winner?.text}</p>
+
+      {/* Preživeli igrači */}
+      <div className="panel p-4 mt-6 w-full max-w-sm">
+        <div className="text-[12px] text-mute mb-2">Preživeli</div>
+        <div className="flex flex-wrap gap-2 justify-center">
+          {(state.players || []).filter((p) => p.alive).map((p) => (
+            <span key={p.id} className="chip bg-white/10 rounded-full px-3 py-1 text-[13px]">{p.name}</span>
+          ))}
+        </div>
+      </div>
+
+      {state.isHost && (
+        <button className="btn-acc w-full max-w-sm h-14 text-[16px] mt-6" onClick={() => { sound.click(); doAction('restart') }}>
+          🔄 Nova igra
+        </button>
+      )}
+    </div>
+  )
+}
